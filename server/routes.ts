@@ -12,15 +12,7 @@ try {
   if (fs.existsSync(SONG_LIST_PATH)) {
     const data = fs.readFileSync(SONG_LIST_PATH, "utf-8");
     songList = JSON.parse(data);
-    
-    // Fill in missing numbers for the range 1-641 if not present in the sample file
-    // This ensures the requirement "1-641" is met even with a partial sample file
-    for (let i = 1; i <= 641; i++) {
-      const key = String(i);
-      if (!songList[key]) {
-        songList[key] = `Song #${i}`;
-      }
-    }
+    console.log(`Loaded ${Object.keys(songList).length} songs from song_list.json`);
   } else {
     console.error("song_list.json not found!");
   }
