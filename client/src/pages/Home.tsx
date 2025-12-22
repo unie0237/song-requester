@@ -26,7 +26,7 @@ export default function Home() {
           animate={{ opacity: 1, scale: 1 }}
           className="text-4xl md:text-6xl font-bold tracking-tight"
         >
-          <span className="text-gradient">Stream Song Requests</span>
+          <span className="text-gradient">丸子点歌台</span>
         </motion.h1>
         <motion.p 
           initial={{ opacity: 0 }}
@@ -34,8 +34,7 @@ export default function Home() {
           transition={{ delay: 0.1 }}
           className="max-w-xl mx-auto text-muted-foreground text-lg"
         >
-          Simple, fast, and reliable song request API for your livestream chat bot.
-          Strict matching ensures no accidental triggers.
+          简单、快速、可靠的点歌服务。严格匹配规则防止误触。
         </motion.p>
       </div>
 
@@ -51,55 +50,55 @@ export default function Home() {
       {/* Info Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <InfoCard 
-          title="Command Rules" 
+          title="点歌规则" 
           icon={<Command className="w-5 h-5" />}
           delay={0.3}
         >
           <ul className="space-y-2">
             <li className="flex items-start gap-2">
               <span className="text-emerald-400 font-mono text-xs mt-1">✓</span>
-              <span>Exact Match: <code className="text-xs bg-white/10 px-1.5 py-0.5 rounded text-white">点歌23</code></span>
+              <span>完全匹配：<code className="text-xs bg-white/10 px-1.5 py-0.5 rounded text-white">点歌23</code></span>
             </li>
             <li className="flex items-start gap-2">
               <span className="text-emerald-400 font-mono text-xs mt-1">✓</span>
-              <span>With Space: <code className="text-xs bg-white/10 px-1.5 py-0.5 rounded text-white">点歌 23</code></span>
+              <span>带空格：<code className="text-xs bg-white/10 px-1.5 py-0.5 rounded text-white">点歌 23</code></span>
             </li>
             <li className="flex items-start gap-2">
               <span className="text-red-400 font-mono text-xs mt-1">✗</span>
-              <span>Partial: <code className="text-xs bg-white/10 px-1.5 py-0.5 rounded text-muted-foreground line-through">点23</code></span>
+              <span>不支持：<code className="text-xs bg-white/10 px-1.5 py-0.5 rounded text-muted-foreground line-through">点23</code></span>
             </li>
           </ul>
         </InfoCard>
 
         <InfoCard 
-          title="Song Library" 
+          title="歌曲库" 
           icon={<ListMusic className="w-5 h-5" />}
           delay={0.4}
         >
           <div className="space-y-4">
             <p>
-              Current database contains songs indexed from:
+              当前数据库歌曲编号范围：
             </p>
             <div className="flex items-center gap-4">
               <div className="text-center p-3 bg-white/5 rounded-lg border border-white/5 min-w-[80px]">
                 <div className="text-2xl font-bold text-white font-mono">
                   {range?.min ?? 1}
                 </div>
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Min ID</div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">最小号</div>
               </div>
               <div className="h-px bg-white/10 flex-1"></div>
               <div className="text-center p-3 bg-white/5 rounded-lg border border-white/5 min-w-[80px]">
                 <div className="text-2xl font-bold text-white font-mono">
                   {range?.max ?? 641}
                 </div>
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Max ID</div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">最大号</div>
               </div>
             </div>
           </div>
         </InfoCard>
 
         <InfoCard 
-          title="API Usage" 
+          title="API 接口" 
           icon={<Radio className="w-5 h-5" />}
           delay={0.5}
         >
@@ -119,7 +118,7 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="pt-12 text-center text-sm text-muted-foreground border-t border-white/5">
-        <p>Built for stability and speed.</p>
+        <p>为稳定性和速度而构建。</p>
       </footer>
     </div>
   );
