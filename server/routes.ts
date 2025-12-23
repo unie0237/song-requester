@@ -193,7 +193,7 @@ export async function registerRoutes(
       if (!realKey) return res.send("随机失败，请再试一次");
 
       const songName = songList[realKey];
-      return res.send(`🎲 随机为你点播：点歌${n} → 《${songName}》`);
+      return res.send(`🎲 点歌：《${songName}》`);
     }
 
     // ✅ 点歌23 / 点歌 23
