@@ -21,22 +21,28 @@ try {
   console.error("Error loading song list:", error);
 }
 
-// ===== 每日随机顺序工具（北京时间 0 点切换）=====
-function getTodaySeedCN(): number {
-  const now = new Date();
-  // 用 UTC 时间 +8 来代表北京时间日期（避免本机时区干扰）
-  const utc = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  const beijingMidnightUTC = new Date(utc.getTime() - 8 * 60 * 60 * 1000); // 北京 0 点对应的 UTC 时间点
+// =====================
+// 每日随机顺序工具（北京时间 0 点切换）
+// =====================
 
-  // 以“北京时间的年月日”做种子
-  const beijingNow = new Date(now.getTime() + 8 * 60 * 60 * 1000);
-  const y = beijingNow.getUTCFullYear();
-  const m = beijingNow.getUTCMonth() + 1;
-  const d = beijingNow.getUTCDate();
-  void beijingMidnightUTC; // 保留变量，避免你以后要用到“0点”逻辑扩展
-  return y * 10000 + m * 100 + d; // YYYYMMDD
+// 生成“北京时间日期”的 seed：YYYYMMDD
+function getSeedCNWithOffset(dayOffset = 0): number {
+  const now = new Date();
+  // 转成“北京时间视角”的日期
+  const beijing = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  // 只取日期（用 UTC 的 Year/Month/Date 来读 beijing 这个“+8后的时间”）
+  const y = beijing.getUTCFullYear();
+  const m = beijing.getUTCMonth(); // 0-based
+  const d = beijing.getUTCDate();
+
+  // 用 Date.UTC 构造一个“北京日期”的 00:00（在 UTC 体系里表达），再加 offset 天
+  const base = new Date(Date.UTC(y, m, d));
+  base.setUTCDate(base.getUTCDate() + dayOffset);
+
+  const yy = base.getUTCFullYear();
+  const mm = base.getUTCMonth() + 1;
+  const dd = base.getUTCDate();
+  return yy * 10000 + mm * 100 + dd; // YYYYMMDD
 }
 
 function shuffleWithSeed<T>(array: T[], seed: number): T[] {
@@ -44,7 +50,6 @@ function shuffleWithSeed<T>(array: T[], seed: number): T[] {
   let random = seed;
 
   function seededRandom() {
-    // 简单可复现的伪随机
     random = (random * 9301 + 49297) % 233280;
     return random / 233280;
   }
@@ -58,12 +63,15 @@ function shuffleWithSeed<T>(array: T[], seed: number): T[] {
 }
 
 // 输入“点歌编号 n” → 映射到“当天随机顺序里的真实 key”
+// 允许传 dayOffset（用于 debug 模拟明天/后天）
 function mapDailyIndexToRealKey(
   list: Record<string, string>,
   n: number,
+  dayOffset = 0,
 ): string | null {
   const keys = Object.keys(list).sort((a, b) => Number(a) - Number(b));
-  const shuffledKeys = shuffleWithSeed(keys, getTodaySeedCN());
+  const seed = getSeedCNWithOffset(dayOffset);
+  const shuffledKeys = shuffleWithSeed(keys, seed);
   if (!Number.isFinite(n) || n < 1 || n > shuffledKeys.length) return null;
   return shuffledKeys[n - 1];
 }
@@ -74,50 +82,99 @@ export async function registerRoutes(
 ): Promise<Server> {
   // GET /range
   app.get("/range", (req, res) => {
-    const max = Math.max(0, Object.keys(songList).length || 0);
-    res.json({ min: 1, max: max || 641 });
+    const max = Object.keys(songList).length || 641;
+    res.json({ min: 1, max });
   });
 
   // GET /help
   app.get("/help", (req, res) => {
-    const max = Math.max(0, Object.keys(songList).length || 0);
-    const rangeText = max ? `编号范围 1-${max}。` : "编号范围 1-641。";
+    const max = Object.keys(songList).length || 641;
     res.send(
-      `用法：发送弹幕 "点歌23" 或 "点歌 23" 来点播第23号歌曲。${rangeText}`,
+      `用法：发送弹幕 "点歌23" 或 "点歌 23" 或 "随机点歌"。编号范围 1-${max}。`,
     );
+  });
+
+  // ✅ 调试接口：验证“每日随机是否真的按天变化”
+  // 例：
+  // /debug-daily?i=23            （看今天点歌23映射到哪首）
+  // /debug-daily?i=23&offset=1   （模拟明天）
+  // /debug-daily?i=23&offset=-1  （模拟昨天）
+  app.get("/debug-daily", (req, res) => {
+    const total = Object.keys(songList).length;
+    if (!total) {
+      return res.status(500).json({ error: "song list empty" });
+    }
+
+    const iRaw = (req.query.i as string) ?? "";
+    const offsetRaw = (req.query.offset as string) ?? "0";
+
+    const i = Number(iRaw);
+    const offset = Number(offsetRaw);
+
+    if (!Number.isFinite(i) || i < 1 || i > total) {
+      return res
+        .status(400)
+        .json({ error: `invalid i, should be 1..${total}` });
+    }
+    if (!Number.isFinite(offset) || Math.abs(offset) > 3660) {
+      return res.status(400).json({ error: "invalid offset (too large)" });
+    }
+
+    const seed = getSeedCNWithOffset(offset);
+    const realKey = mapDailyIndexToRealKey(songList, i, offset);
+    const songName = realKey ? songList[realKey] : null;
+
+    return res.json({
+      beijingSeedYYYYMMDD: seed,
+      totalSongs: total,
+      testIndex: i,
+      dayOffset: offset,
+      mappedRealKey: realKey,
+      mappedSongName: songName,
+    });
   });
 
   // GET /song
   // 例：/song?text=点歌23
   app.get("/song", (req, res) => {
-    const textParam = req.query.text as string;
+    const textParam = ((req.query.text as string) || "").trim();
+    const total = Object.keys(songList).length || 0;
 
     if (!textParam) {
-      return res.send("格式错误：请使用 点歌23 或 点歌 23");
+      return res.send("格式错误：请使用 点歌23 / 点歌 23 / 随机点歌");
+    }
+    if (total <= 0) {
+      return res.send("歌单为空");
     }
 
+    // ✅ 支持：随机点歌
+    if (/^随机\s*点歌$/.test(textParam)) {
+      const n = Math.floor(Math.random() * total) + 1; // 1..total（当天编号）
+      const realKey = mapDailyIndexToRealKey(songList, n, 0);
+      if (!realKey) return res.send("随机失败，请再试一次");
+
+      const songName = songList[realKey];
+      return res.send(`🎲 随机为你点播：点歌${n} → 《${songName}》`);
+    }
+
+    // ✅ 支持：点歌23 / 点歌 23
     const match = textParam.match(/^点歌\s*(\d+)$/);
     if (!match) {
-      return res.send("格式错误：请使用 点歌23 或 点歌 23");
+      return res.send("格式错误：请使用 点歌23 / 点歌 23 / 随机点歌");
     }
 
-    const songId = match[1];
-    const songIdNum = parseInt(songId, 10);
+    const songIdNum = Number(match[1]);
+    if (!Number.isFinite(songIdNum) || songIdNum < 1 || songIdNum > total) {
+      return res.send(`没有这个编号，请输入 1~${total}`);
+    }
 
-    const realKey = mapDailyIndexToRealKey(songList, songIdNum);
+    const realKey = mapDailyIndexToRealKey(songList, songIdNum, 0);
     if (!realKey) {
-      // 这里用 1~歌单长度 更准确
-      const max = Object.keys(songList).length || 641;
-      return res.send(`没有这个编号，请输入 1~${max}`);
+      return res.send(`没有这个编号，请输入 1~${total}`);
     }
 
     const songName = songList[realKey];
-    if (songName) {
-      return res.send(`${songId} 号歌是《${songName}》`);
-    }
-
-    const max = Object.keys(songList).length || 641;
-    return res.send(`没有这个编号，请输入 1~${max}`);
+    return res.send(`${songIdNum}号歌是《${songName}》`);
   });
 
   return httpServer;
