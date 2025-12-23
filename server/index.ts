@@ -51,7 +51,6 @@ app.use((req, res, next) => {
       if (capturedJsonResponse) {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
-
       log(logLine);
     }
   });
@@ -62,17 +61,21 @@ app.use((req, res, next) => {
 (async () => {
   await registerRoutes(httpServer, app);
 
+  // ✅ 错误中间件：不要 throw（throw 会导致进程退出 → Deploy 判定失败）
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    const status = err?.status || err?.statusCode || 500;
+    const message = err?.message || "Internal Server Error";
+
+    // 记录一下错误，方便排查
+    console.error("❌ Unhandled error:", err);
+
+    // 注意：如果 headers 已经发出，就不能再 res.json
+    if (res.headersSent) return;
 
     res.status(status).json({ message });
-    throw err;
   });
 
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
+  // ✅ 生产环境用静态资源；开发环境用 vite
   if (process.env.NODE_ENV === "production") {
     serveStatic(app);
   } else {
@@ -80,19 +83,25 @@ app.use((req, res, next) => {
     await setupVite(httpServer, app);
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || "5000", 10);
+
   httpServer.listen(
     {
       port,
       host: "0.0.0.0",
-      reusePort: true,
+      // ❌ 不建议在托管平台用 reusePort（有时会导致异常）
+      // reusePort: true,
     },
     () => {
       log(`serving on port ${port}`);
     },
   );
+
+  // ✅ 让平台发 SIGTERM 时优雅退出（不至于被判定“异常崩溃”）
+  process.on("SIGTERM", () => {
+    console.log("🛑 SIGTERM received, shutting down...");
+    httpServer.close(() => {
+      process.exit(0);
+    });
+  });
 })();

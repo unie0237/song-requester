@@ -76,36 +76,6 @@ function mapDailyIndexToRealKey(
   return shuffledKeys[n - 1];
 }
 
-// =====================
-// 「我的幸运歌」工具：每个人每天不同，但同一天固定
-// =====================
-function hashStringToNumber(input: string): number {
-  let hash = 0;
-  for (let i = 0; i < input.length; i++) {
-    hash = (hash * 31 + input.charCodeAt(i)) >>> 0;
-  }
-  return hash;
-}
-
-function getPersonalDailySeed(uid: string, dayOffset = 0): number {
-  const daySeed = getSeedCNWithOffset(dayOffset);
-  const userHash = hashStringToNumber(uid);
-  return daySeed ^ userHash; // 混合
-}
-
-function mapPersonalLuckyKey(
-  list: Record<string, string>,
-  uid: string,
-  dayOffset = 0,
-): string | null {
-  const keys = Object.keys(list).sort((a, b) => Number(a) - Number(b));
-  if (!keys.length) return null;
-
-  const seed = getPersonalDailySeed(uid, dayOffset);
-  const shuffledKeys = shuffleWithSeed(keys, seed);
-  return shuffledKeys[0]; // 固定取第 1 首（但由于 seed 不同，每个人不同；每天也会变）
-}
-
 export async function registerRoutes(
   httpServer: Server,
   app: Express,
@@ -120,11 +90,15 @@ export async function registerRoutes(
   app.get("/help", (req, res) => {
     const max = Object.keys(songList).length || 641;
     res.send(
-      `用法：发送弹幕 "点歌23" 或 "点歌 23" 或 "随机点歌" 或 "我的幸运歌"。编号范围 1-${max}。`,
+      `用法：发送弹幕 "点歌23" 或 "点歌 23" 或 "随机点歌"。编号范围 1-${max}。`,
     );
   });
 
   // ✅ 调试接口：验证“每日随机是否真的按天变化”
+  // 例：
+  // /debug-daily?i=23            （看今天点歌23映射到哪首）
+  // /debug-daily?i=23&offset=1   （模拟明天）
+  // /debug-daily?i=23&offset=-1  （模拟昨天）
   app.get("/debug-daily", (req, res) => {
     const total = Object.keys(songList).length;
     if (!total) return res.status(500).json({ error: "song list empty" });
@@ -165,25 +139,10 @@ export async function registerRoutes(
     const total = Object.keys(songList).length || 0;
 
     if (!textParam) {
-      return res.send(
-        "格式错误：请使用 点歌23 / 点歌 23 / 随机点歌 / 我的幸运歌",
-      );
+      return res.send("格式错误：请使用 点歌23 / 点歌 23 / 随机点歌");
     }
     if (total <= 0) {
       return res.send("歌单为空");
-    }
-
-    // ✅ 我的幸运歌（每个人不同、同一天固定）
-    if (/^我的\s*幸运歌$/.test(textParam)) {
-      const uid = ((req.query.uid as string) || "").trim();
-      if (!uid) {
-        return res.send("缺少用户信息：请通过机器人触发“我的幸运歌”");
-      }
-      const realKey = mapPersonalLuckyKey(songList, uid, 0);
-      if (!realKey) return res.send("幸运歌生成失败，请稍后再试");
-
-      const songName = songList[realKey] || "（未命名歌曲）";
-      return res.send(`🍀 你的今日幸运歌是：《${songName}》`);
     }
 
     // ✅ 随机点歌
@@ -199,9 +158,7 @@ export async function registerRoutes(
     // ✅ 点歌23 / 点歌 23
     const match = textParam.match(/^点歌\s*(\d+)$/);
     if (!match) {
-      return res.send(
-        "格式错误：请使用 点歌23 / 点歌 23 / 随机点歌 / 我的幸运歌",
-      );
+      return res.send("格式错误：请使用 点歌23 / 点歌 23 / 随机点歌");
     }
 
     const songIdNum = Number(match[1]);
